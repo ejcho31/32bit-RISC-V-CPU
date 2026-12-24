@@ -1,6 +1,6 @@
 module imm (
-    input  logic [31:0] instr,   // the instruction
-    output logic [31:0] imm      // its immediate, sign-extended to 32 bits
+    input [31:0] instr,   // the instruction
+    output reg [31:0] imm      // its immediate, sign-extended to 32 bits
 );
 //this generates an immediate value that gets sign extended to 32bits for use in the alu
 always @(*) begin
