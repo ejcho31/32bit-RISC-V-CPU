@@ -17,21 +17,21 @@ input dmem_ready
 );
 //this will be top level entity in quartus and if the output is wrong then im dumb and messed up in one of the modules idk
 
-	wire [31:0] rs1_val, rs2_val, imm_val, alu_a, alu_b, alu_y, load_data, rf_wdata;
+	wire [31:0] rs1_val, rs2_val, imm_val, alu_a, alu_b, alu_y, load_data, rf_wdata, pc_plus4, pc_imm_target, jalr_target, pc_target;
     wire [4:0] rs1_sig,rs2_sig,rd_sig;
     wire [2:0] funct3_sig;
     wire [3:0] alu_op_sig;
     wire [1:0] a_sel_sig, wb_sel_sig;
     wire b_imm_sig, reg_write_sig, mem_read_sig, mem_write_sig;
-    wire is_branch_sig, is_jal_sig, is_jalr_sig;
+    wire is_branch_sig, is_jal_sig, is_jalr_sig, branch_take,redirect_sig;
 
 
 
     programcounter pcinst (
     .clk(clk),
     .rst_n(rst_n),
-    .redirect(1'b0),
-    .target(32'b0),
+    .redirect(redirect_sig),
+    .target(pc_target),
     .pc(imem_addr));
 
 
@@ -86,8 +86,22 @@ input dmem_ready
 	assign dmem_we = mem_write_sig;
 	assign dmem_re = mem_read_sig;
 
-	assign rf_wdata = (wb_sel_sig == 2'd1)? load_data:alu_y;
+	assign rf_wdata = (wb_sel_sig == 2'd1)? load_data:(wb_sel_sig == 2'd2)?pc_plus4:alu_y;
+	
+	branchcomparator branchinst (
+    .funct3(funct3_sig),
+    .a(rs1_val),
+    .b(rs2_val),
+    .take(branch_take)
+);
 
+	assign pc_plus4 = imem_addr + 32'd4;
+	assign pc_imm_target = imem_addr + imm_val;
+	assign jalr_target = {alu_y[31:1],1'b0};
+
+	assign redirect_sig = (is_branch_sig && branch_take) || is_jal_sig || is_jalr_sig; 
+
+	assign pc_target = is_jalr_sig ? jalr_target : pc_imm_target;
 
 
 endmodule
