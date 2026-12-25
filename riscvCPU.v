@@ -5,11 +5,11 @@ output reg [31:0] imem_addr,
 input [31:0] imem_rdata,
 input imem_ready,
 
-output reg [31:0] dmem_addr,
+output [31:0] dmem_addr,
 output reg [31:0] dmem_wdata,
 output reg [3:0]  dmem_wstrb,
-output reg dmem_we,
-output reg dmem_re,
+output dmem_we,
+output dmem_re,
 input [31:0] dmem_rdata,
 input dmem_ready
 
@@ -17,7 +17,7 @@ input dmem_ready
 );
 //this will be top level entity in quartus and if the output is wrong then im dumb and messed up in one of the modules idk
 
-wire [31:0] rs1_val, rs2_val, imm_val, alu_a, alu_b, alu_y;
+	wire [31:0] rs1_val, rs2_val, imm_val, alu_a, alu_b, alu_y, load_data, rf_wdata;
     wire [4:0] rs1_sig,rs2_sig,rd_sig;
     wire [2:0] funct3_sig;
     wire [3:0] alu_op_sig;
@@ -26,13 +26,6 @@ wire [31:0] rs1_val, rs2_val, imm_val, alu_a, alu_b, alu_y;
     wire is_branch_sig, is_jal_sig, is_jalr_sig;
 
 
-    always @(*) begin
-        dmem_addr = 0;
-        dmem_wdata = 0;
-        dmem_wstrb = 0;
-        dmem_we = 0;
-        dmem_re = 0;
-    end
 
     programcounter pcinst (
     .clk(clk),
@@ -71,14 +64,29 @@ wire [31:0] rs1_val, rs2_val, imm_val, alu_a, alu_b, alu_y;
     .rd2(rs2_val),
     .we(reg_write_sig),
     .wa(rd_sig),
-    .wd(alu_y));
+    .wd(rf_wdata));
 
     assign alu_a = (a_sel_sig == 2'd0) ? rs1_val : (a_sel_sig == 2'd1) ? imem_addr : 32'b0;
     assign alu_b = b_imm_sig ? imm_val : rs2_val;
 
     alu aluinst1(.opcode(alu_op_sig),.a(alu_a),.b(alu_b),.result(alu_y));
+	
+	lsu lsuinst(
+    .funct3(funct3_sig),
+    .byte_off(alu_y[1:0]),
+    .mem_write(mem_write_sig),
+    .store_data(rs2_val),
+    .wstrb(dmem_wstrb),
+    .wdata(dmem_wdata),
+    .mem_rdata(dmem_rdata),
+    .load_data(load_data)
+);
 
+	assign dmem_addr = alu_y;
+	assign dmem_we = mem_write_sig;
+	assign dmem_re = mem_read_sig;
 
+	assign rf_wdata = (wb_sel_sig == 2'd1)? load_data:alu_y;
 
 
 
